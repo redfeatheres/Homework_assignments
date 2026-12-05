@@ -1,12 +1,15 @@
 
 package org.redfeather.service;
 
+import org.redfeather.event.UserEvent;
+import org.redfeather.event.UserOperation;
 import org.redfeather.exception.EmailAlreadyExistsException;
 import org.redfeather.model.User;
 import org.redfeather.repository.UserRepository;
 import org.redfeather.validation.UserValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,9 +25,13 @@ public class UserService {
             LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository,
+                       ApplicationEventPublisher applicationEventPublisher
+    ) {
         this.userRepository = userRepository;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     @Transactional
@@ -36,6 +43,12 @@ public class UserService {
         }
 
         User createdUser = userRepository.save(user);
+        applicationEventPublisher.publishEvent(
+                new UserEvent(
+                        createdUser.getId(),
+                        UserOperation.CREATED,
+                        createdUser.getEmail())
+        );
         log.info("User created. ID: {}", createdUser.getId());
 
         return createdUser;
@@ -123,7 +136,12 @@ public class UserService {
         }
 
         userRepository.delete(user);
-
+        applicationEventPublisher.publishEvent(
+                new UserEvent(
+                        user.getId(),
+                        UserOperation.DELETED,
+                        user.getEmail())
+        );
         log.info("User deleted. ID: {}", id);
 
         return true;

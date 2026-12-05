@@ -9,8 +9,12 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.redfeather.event.UserEvent;
+import org.redfeather.event.UserOperation;
 import org.redfeather.repository.UserRepository;
 import org.redfeather.model.User;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -25,13 +29,18 @@ import static org.mockito.Mockito.*;
 class UserServiceTest {
 
     @Mock
+    private ApplicationEventPublisher applicationEventPublisher;
+
+    @Mock
     private UserRepository userRepository;
 
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository);
+        userService = new UserService(
+                userRepository,
+                applicationEventPublisher);
     }
 
     @Test
@@ -39,12 +48,20 @@ class UserServiceTest {
         User user = new User("Andrey", "andrey@example.com", 30);
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
+        ReflectionTestUtils.setField(user, "id", 1L);
 
         User result = userService.createUser(user);
 
         assertSame(user, result);
         verify(userRepository).existsByEmail(user.getEmail());
         verify(userRepository).save(user);
+        verify(applicationEventPublisher).publishEvent(
+                new UserEvent(
+                        1L,
+                        UserOperation.CREATED,
+                        "andrey@example.com"
+                )
+        );
     }
 
     @Test
@@ -59,6 +76,7 @@ class UserServiceTest {
 
         assertEquals("Email already exists", exception.getMessage());
         verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -71,6 +89,7 @@ class UserServiceTest {
 
         assertEquals("User cannot be null", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @ParameterizedTest
@@ -86,6 +105,7 @@ class UserServiceTest {
 
         assertEquals("Name cannot be null or empty", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -100,6 +120,7 @@ class UserServiceTest {
 
         assertEquals("Name must not exceed 256 characters.", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @ParameterizedTest
@@ -115,6 +136,7 @@ class UserServiceTest {
 
         assertEquals("Email cannot be null or empty", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -123,12 +145,20 @@ class UserServiceTest {
         User user = new User("Andrey", email, 30);
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
+        ReflectionTestUtils.setField(user, "id", 1L);
 
         User result = userService.createUser(user);
 
         assertSame(user, result);
         verify(userRepository, times(1)).existsByEmail(user.getEmail());
         verify(userRepository, times(1)).save(user);
+        verify(applicationEventPublisher).publishEvent(
+                new UserEvent(
+                        1L,
+                        UserOperation.CREATED,
+                        email
+                )
+        );
     }
 
     @Test
@@ -143,6 +173,7 @@ class UserServiceTest {
 
         assertEquals("Email must not exceed 256 characters.", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @ParameterizedTest
@@ -163,6 +194,7 @@ class UserServiceTest {
 
         assertEquals("Email address is invalid", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @ParameterizedTest
@@ -177,6 +209,7 @@ class UserServiceTest {
 
         assertEquals("Age must be a non-negative integer.", exception.getMessage());
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -184,12 +217,20 @@ class UserServiceTest {
         User user = new User("Andrey", "andrey@example.com", 0);
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
+        ReflectionTestUtils.setField(user, "id", 1L);
 
         User result = userService.createUser(user);
 
         assertSame(user, result);
         verify(userRepository, times(1)).existsByEmail(user.getEmail());
         verify(userRepository, times(1)).save(user);
+        verify(applicationEventPublisher).publishEvent(
+                new UserEvent(
+                        1L,
+                        UserOperation.CREATED,
+                        "andrey@example.com"
+                )
+        );
     }
 
     @Test
@@ -269,6 +310,7 @@ class UserServiceTest {
         verify(userRepository).findById(id);
         verify(userRepository).existsByEmailAndIdNot(updatedData.getEmail(), id);
         verify(userRepository).save(existingUser);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -282,6 +324,7 @@ class UserServiceTest {
         assertNull(result);
         verify(userRepository).findById(id);
         verifyNoMoreInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -299,6 +342,7 @@ class UserServiceTest {
 
         assertEquals("Email already exists", exception.getMessage());
         verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -306,12 +350,20 @@ class UserServiceTest {
         Long id = 1L;
         User user = new User("Andrey", "andrey@example.com", 30);
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        ReflectionTestUtils.setField(user, "id", id);
 
         boolean result = userService.deleteUser(id);
 
         assertTrue(result);
         verify(userRepository).findById(id);
         verify(userRepository).delete(user);
+        verify(applicationEventPublisher).publishEvent(
+                new UserEvent(
+                        1L,
+                        UserOperation.DELETED,
+                        "andrey@example.com"
+                )
+        );
     }
 
     @ParameterizedTest
@@ -325,6 +377,7 @@ class UserServiceTest {
 
         assertEquals("ID must be a positive number.", exception.getMessage());
         verifyNoMoreInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -338,6 +391,7 @@ class UserServiceTest {
         verify(userRepository).findById(id);
         verify(userRepository, never()).delete(any(User.class));
         verifyNoMoreInteractions(userRepository);
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
