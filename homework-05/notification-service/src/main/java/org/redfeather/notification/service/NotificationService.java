@@ -46,7 +46,7 @@ public class NotificationService {
         };
         String body = switch (operation) {
             case CREATED ->
-                    "Hello! Your account was succecefully CREATED.";
+                    "Hello! Your account was successfully CREATED.";
             case DELETED ->
                     "Hello! Your account was DELETED.";
         };
