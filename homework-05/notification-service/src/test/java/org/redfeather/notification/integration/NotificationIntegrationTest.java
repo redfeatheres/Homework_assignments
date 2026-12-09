@@ -33,6 +33,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -95,11 +97,11 @@ class NotificationIntegrationTest {
     @Test
     void shouldSendCreatedNotificationViaRest() throws Exception {
         String json = """
-            {
-                "email": "alex@example.com",
-                "operation": "CREATED"
-            }
-            """;
+                {
+                    "email": "alex@example.com",
+                    "operation": "CREATED"
+                }
+                """;
 
         mockMvc.perform(post("/api/notifications")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -145,11 +147,11 @@ class NotificationIntegrationTest {
     @Test
     void shouldSendDeletedNotificationViaRest() throws Exception {
         String json = """
-            {
-                "email": "alex@example.com",
-                "operation": "DELETED"
-            }
-            """;
+                {
+                    "email": "alex@example.com",
+                    "operation": "DELETED"
+                }
+                """;
 
         mockMvc.perform(post("/api/notifications")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -206,51 +208,51 @@ class NotificationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {
             """
-            {
-                "email": "incorrect-email",
-                "operation": "CREATED"
-            }
-            """,
+                    {
+                        "email": "incorrect-email",
+                        "operation": "CREATED"
+                    }
+                    """,
             """
-            {
-                "email": "",
-                "operation": "CREATED"
-            }
-            """,
+                    {
+                        "email": "",
+                        "operation": "CREATED"
+                    }
+                    """,
             """
-            {
-                "email": "   ",
-                "operation": "CREATED"
-            }
-            """,
+                    {
+                        "email": "   ",
+                        "operation": "CREATED"
+                    }
+                    """,
             """
-            {
-                "email": null,
-                "operation": "CREATED"
-            }
-            """,
+                    {
+                        "email": null,
+                        "operation": "CREATED"
+                    }
+                    """,
             """
-            {
-                "operation": "CREATED"
-            }
-            """,
+                    {
+                        "operation": "CREATED"
+                    }
+                    """,
             """
-            {
-                "email": "alex@example.com",
-                "operation": null
-            }
-            """,
+                    {
+                        "email": "alex@example.com",
+                        "operation": null
+                    }
+                    """,
             """
-            {
-                "email": "alex@example.com"
-            }
-            """,
+                    {
+                        "email": "alex@example.com"
+                    }
+                    """,
             """
-            {
-                "email": "alex@example.com",
-                "operation": "UPDATED"
-            }
-            """
+                    {
+                        "email": "alex@example.com",
+                        "operation": "UPDATED"
+                    }
+                    """
     })
     void shouldRejectInvalidNotificationRequest(String json)
             throws Exception {
@@ -259,6 +261,30 @@ class NotificationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isBadRequest());
+
+        assertThat(greenMail.getReceivedMessages()).isEmpty();
+    }
+
+    @Test
+    void shouldReturnValidationErrorMessage() throws Exception {
+        String json = """
+                {
+                    "email": "incorrect-email",
+                    "operation": "CREATED"
+                }
+                """;
+
+        mockMvc.perform(post("/api/notifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message")
+                        .value("Validation failed"))
+                .andExpect(jsonPath("$.errors[0].field")
+                        .value("email"))
+                .andExpect(jsonPath("$.errors[0].message")
+                        .value("Invalid email address format"));
 
         assertThat(greenMail.getReceivedMessages()).isEmpty();
     }
