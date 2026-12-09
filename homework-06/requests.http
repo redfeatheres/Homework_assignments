@@ -1,0 +1,89 @@
+
+### Create user
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "Alex",
+  "email": "alex@example.com",
+  "age": 30
+}
+
+### Get all users
+GET http://localhost:8080/api/users
+
+### Get user by ID
+GET http://localhost:8080/api/users/1
+
+### Update user
+PUT http://localhost:8080/api/users/1
+Content-Type: application/json
+
+{
+  "name": "Alexander",
+  "email": "alex@example.com",
+  "age": 31
+}
+
+### Delete user
+DELETE http://localhost:8080/api/users/1
+
+### Get deleted user
+GET http://localhost:8080/api/users/1
+
+
+### Invalid name - 400
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "",
+  "email": "test@example.com",
+  "age": 30
+}
+
+### Invalid email - 400
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "Alex",
+  "email": "incorrect-email",
+  "age": 30
+}
+
+### Invalid age - 400
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "Alex",
+  "email": "test@example.com",
+  "age": -10
+}
+
+### Invalid ID - 400
+GET http://localhost:8080/api/users/-1
+
+### User not found - 404
+GET http://localhost:8080/api/users/999999
+
+### Create user for duplicate test - 201
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "John",
+  "email": "duplicate@example.com",
+  "age": 25
+}
+
+### Duplicate email - 409
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "name": "Alex",
+  "email": "duplicate@example.com",
+  "age": 30
+}
