@@ -3,8 +3,12 @@ package org.redfeather.integration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.redfeather.event.UserEvent;
+import org.redfeather.event.UserOperation;
+import org.redfeather.kafka.UserEventProducer;
 import org.redfeather.model.User;
 import org.redfeather.repository.UserRepository;
+import org.redfeather.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,22 +17,36 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.LocalDateTime;
 
-import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.kafka.admin.auto-create=false"
+})
 @AutoConfigureMockMvc
 @Testcontainers
 class UserIntegrationTest {
+
+    @MockitoBean
+    private UserEventProducer userEventProducer;
 
     @Container
     private static final PostgreSQLContainer postgres =
@@ -46,6 +64,12 @@ class UserIntegrationTest {
         registry.add("spring.jpa.hibernate.ddl-auto",
                 () -> "create");
     }
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private UserService userService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -97,6 +121,13 @@ class UserIntegrationTest {
         assertThat(savedUser.getEmail()).isEqualTo("alex@example.com");
         assertThat(savedUser.getAge()).isEqualTo(30);
         assertThat(savedUser.getCreatedAt()).isNotNull();
+        verify(userEventProducer).send(
+                new UserEvent(
+                        id,
+                        UserOperation.CREATED,
+                        "alex@example.com"
+                )
+        );
     }
 
     @Test
@@ -168,6 +199,7 @@ class UserIntegrationTest {
         assertThat(updatedUser.getCreatedAt()).isEqualTo(createdAt);
 
         assertThat(userRepository.count()).isEqualTo(1);
+        verifyNoInteractions(userEventProducer);
     }
 
     @Test
@@ -185,6 +217,13 @@ class UserIntegrationTest {
 
         mockMvc.perform(get(URL + "/" + id))
                 .andExpect(status().isNotFound());
+        verify(userEventProducer).send(
+                new UserEvent(
+                        id,
+                        UserOperation.DELETED,
+                        "alex@example.com"
+                )
+        );
     }
 
     @Test
@@ -201,6 +240,7 @@ class UserIntegrationTest {
                         .value("Email already exists"));
 
         assertThat(userRepository.count()).isEqualTo(1);
+        verifyNoInteractions(userEventProducer);
     }
 
     @Test
@@ -232,8 +272,8 @@ class UserIntegrationTest {
         assertThat(unchangedUser.getEmail())
                 .isEqualTo("alex@example.com");
         assertThat(unchangedUser.getAge()).isEqualTo(30);
-
         assertThat(userRepository.count()).isEqualTo(2);
+        verifyNoInteractions(userEventProducer);
     }
 
     @Test
@@ -253,6 +293,7 @@ class UserIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400));
 
         assertThat(userRepository.count()).isZero();
+        verifyNoInteractions(userEventProducer);
     }
 
     @Test
@@ -333,5 +374,21 @@ class UserIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         assertThat(userRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldNotPublishEventWhenTransactionRollsBack() {
+        transactionTemplate.executeWithoutResult(status -> {
+            userService.createUser(
+                    new User(
+                            "andrey",
+                            "andrey@gmail.com",
+                            40));
+            verifyNoInteractions(userEventProducer);
+            status.setRollbackOnly();
+        });
+
+        assertThat(userRepository.count()).isZero();
+        verifyNoInteractions(userEventProducer);
     }
 }
