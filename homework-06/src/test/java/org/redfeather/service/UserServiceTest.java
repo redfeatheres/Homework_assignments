@@ -9,8 +9,9 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.redfeather.repository.UserRepository;
 import org.redfeather.model.User;
+import org.redfeather.repository.UserRepository;
+import org.redfeather.service.impl.UserServiceImpl;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,8 +19,19 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -27,11 +39,11 @@ class UserServiceTest {
     @Mock
     private UserRepository userRepository;
 
-    private UserService userService;
+    private UserServiceImpl userServiceImpl;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository);
+        userServiceImpl = new UserServiceImpl(userRepository);
     }
 
     @Test
@@ -40,7 +52,7 @@ class UserServiceTest {
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
 
-        User result = userService.createUser(user);
+        User result = userServiceImpl.createUser(user);
 
         assertSame(user, result);
         verify(userRepository).existsByEmail(user.getEmail());
@@ -54,7 +66,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Email already exists", exception.getMessage());
@@ -66,7 +78,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(null)
+                () -> userServiceImpl.createUser(null)
         );
 
         assertEquals("User cannot be null", exception.getMessage());
@@ -81,7 +93,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Name cannot be null or empty", exception.getMessage());
@@ -95,7 +107,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Name must not exceed 256 characters.", exception.getMessage());
@@ -110,7 +122,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Email cannot be null or empty", exception.getMessage());
@@ -124,7 +136,7 @@ class UserServiceTest {
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
 
-        User result = userService.createUser(user);
+        User result = userServiceImpl.createUser(user);
 
         assertSame(user, result);
         verify(userRepository, times(1)).existsByEmail(user.getEmail());
@@ -138,7 +150,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Email must not exceed 256 characters.", exception.getMessage());
@@ -158,7 +170,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Email address is invalid", exception.getMessage());
@@ -172,7 +184,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         assertEquals("Age must be a non-negative integer.", exception.getMessage());
@@ -185,7 +197,7 @@ class UserServiceTest {
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
 
-        User result = userService.createUser(user);
+        User result = userServiceImpl.createUser(user);
 
         assertSame(user, result);
         verify(userRepository, times(1)).existsByEmail(user.getEmail());
@@ -198,7 +210,7 @@ class UserServiceTest {
         User user = new User("Andrey", "andrey@example.com", 30);
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
 
-        User result = userService.getUserById(id);
+        User result = userServiceImpl.getUserById(id);
 
         assertSame(user, result);
         verify(userRepository, times(1)).findById(id);
@@ -209,7 +221,7 @@ class UserServiceTest {
         Long id = 1L;
         when(userRepository.findById(id)).thenReturn(Optional.empty());
 
-        User result = userService.getUserById(id);
+        User result = userServiceImpl.getUserById(id);
 
         assertNull(result);
         verify(userRepository, times(1)).findById(id);
@@ -221,7 +233,7 @@ class UserServiceTest {
     void whenFindByInvalidIdShouldThrowException(Long id) {
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.getUserById(id)
+                () -> userServiceImpl.getUserById(id)
         );
 
         assertEquals("ID must be a positive number.", exception.getMessage());
@@ -235,7 +247,7 @@ class UserServiceTest {
         List<User> expected = List.of(user, user2);
         when(userRepository.findAll()).thenReturn(expected);
 
-        List<User> result = userService.getAllUsers();
+        List<User> result = userServiceImpl.getAllUsers();
 
         assertEquals(expected, result);
         verify(userRepository).findAll();
@@ -245,7 +257,7 @@ class UserServiceTest {
     void whenGetAllUsersShouldReturnEmptyList() {
         when(userRepository.findAll()).thenReturn(Collections.emptyList());
 
-        List<User> result = userService.getAllUsers();
+        List<User> result = userServiceImpl.getAllUsers();
 
         assertTrue(result.isEmpty());
         verify(userRepository).findAll();
@@ -260,7 +272,7 @@ class UserServiceTest {
         when(userRepository.existsByEmailAndIdNot(updatedData.getEmail(), id)).thenReturn(false);
         when(userRepository.save(existingUser)).thenReturn(existingUser);
 
-        User result = userService.updateUser(id, updatedData);
+        User result = userServiceImpl.updateUser(id, updatedData);
 
         assertSame(existingUser, result);
         assertEquals("Alex", result.getName());
@@ -277,7 +289,7 @@ class UserServiceTest {
         User user = new User("Andrey", "andrey@example.com", 30);
         when(userRepository.findById(id)).thenReturn(Optional.empty());
 
-        User result = userService.updateUser(id, user);
+        User result = userServiceImpl.updateUser(id, user);
 
         assertNull(result);
         verify(userRepository).findById(id);
@@ -294,7 +306,7 @@ class UserServiceTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.updateUser(id, user)
+                () -> userServiceImpl.updateUser(id, user)
         );
 
         assertEquals("Email already exists", exception.getMessage());
@@ -307,7 +319,7 @@ class UserServiceTest {
         User user = new User("Andrey", "andrey@example.com", 30);
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
 
-        boolean result = userService.deleteUser(id);
+        boolean result = userServiceImpl.deleteUser(id);
 
         assertTrue(result);
         verify(userRepository).findById(id);
@@ -320,7 +332,7 @@ class UserServiceTest {
     void whenDeleteUserWithInvalidIdShouldThrowException(Long id) {
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.deleteUser(id)
+                () -> userServiceImpl.deleteUser(id)
         );
 
         assertEquals("ID must be a positive number.", exception.getMessage());
@@ -332,7 +344,7 @@ class UserServiceTest {
         Long id = 1L;
         when(userRepository.findById(id)).thenReturn(Optional.empty());
 
-        boolean result = userService.deleteUser(id);
+        boolean result = userServiceImpl.deleteUser(id);
 
         assertFalse(result);
         verify(userRepository).findById(id);
@@ -348,7 +360,7 @@ class UserServiceTest {
         List<User> expected = List.of(user, user2);
         when(userRepository.findByName(name)).thenReturn(expected);
 
-        List<User> result = userService.findByName(name);
+        List<User> result = userServiceImpl.findByName(name);
 
         assertEquals(expected, result);
         verify(userRepository).findByName(name);
@@ -358,7 +370,7 @@ class UserServiceTest {
     void whenFindByNotExistingNameShouldReturnEmptyList() {
         when(userRepository.findByName("test")).thenReturn(Collections.emptyList());
 
-        List<User> result = userService.findByName("test");
+        List<User> result = userServiceImpl.findByName("test");
 
         assertEquals(Collections.emptyList(), result);
         verify(userRepository).findByName("test");
@@ -371,7 +383,7 @@ class UserServiceTest {
         List<User> expected = List.of(user);
         when(userRepository.findByEmail(email)).thenReturn(expected);
 
-        List<User> result = userService.findByEmail(email);
+        List<User> result = userServiceImpl.findByEmail(email);
 
         assertEquals(expected, result);
         verify(userRepository).findByEmail(email);
@@ -382,7 +394,7 @@ class UserServiceTest {
         String email = "missing@example.com";
         when(userRepository.findByEmail(email)).thenReturn(Collections.emptyList());
 
-        List<User> result = userService.findByEmail(email);
+        List<User> result = userServiceImpl.findByEmail(email);
 
         assertTrue(result.isEmpty());
         verify(userRepository).findByEmail(email);
@@ -396,7 +408,7 @@ class UserServiceTest {
         List<User> expected = List.of(user, user2);
         when(userRepository.findByAge(age)).thenReturn(expected);
 
-        List<User> result = userService.findByAge(age);
+        List<User> result = userServiceImpl.findByAge(age);
 
         assertEquals(expected, result);
         verify(userRepository).findByAge(age);
@@ -406,7 +418,7 @@ class UserServiceTest {
     void whenFindByNotExistingAgeShouldReturnEmptyList() {
         when(userRepository.findByAge(30)).thenReturn(Collections.emptyList());
 
-        List<User> result = userService.findByAge(30);
+        List<User> result = userServiceImpl.findByAge(30);
 
         assertEquals(Collections.emptyList(), result);
         verify(userRepository).findByAge(30);
@@ -422,7 +434,7 @@ class UserServiceTest {
         List<User> expected = List.of(user, user2);
         when(userRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(from, to)).thenReturn(expected);
 
-        List<User> result = userService.findByCreatedDate(date);
+        List<User> result = userServiceImpl.findByCreatedDate(date);
 
         assertEquals(expected, result);
         verify(userRepository).findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(from, to);
@@ -432,7 +444,7 @@ class UserServiceTest {
     void whenFindByNullDateShouldThrowException() {
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.findByCreatedDate(null)
+                () -> userServiceImpl.findByCreatedDate(null)
         );
 
         assertEquals("Date must not be null.", exception.getMessage());

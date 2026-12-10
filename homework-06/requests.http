@@ -1,40 +1,73 @@
+@baseUrl = http://localhost:8080
 
-### Create user
-POST http://localhost:8080/api/users
+### OpenAPI specification
+GET {{baseUrl}}/v3/api-docs
+Accept: application/json
+
+### Create user - 201 (run first)
+POST {{baseUrl}}/api/users
 Content-Type: application/json
+Accept: application/hal+json
 
 {
   "name": "Alex",
-  "email": "alex@example.com",
+  "email": "hateoas-{{$uuid}}@example.com",
   "age": 30
 }
 
-### Get all users
-GET http://localhost:8080/api/users
+> {%
+    client.test("User created", function () {
+        client.assert(response.status === 201, "Expected 201 Created");
+    });
+    if (response.status === 201) {
+        client.global.set("userId", response.body.id);
+        client.global.set("userEmail", response.body.email);
+        client.global.set("userUrl", response.body._links.self.href);
+    }
+%}
 
-### Get user by ID
-GET http://localhost:8080/api/users/1
+### Get all users - 200
+GET {{baseUrl}}/api/users
+Accept: application/hal+json
 
-### Update user
-PUT http://localhost:8080/api/users/1
+### Get created user by self link - 200
+GET {{userUrl}}
+Accept: application/hal+json
+
+### Update created user - 200
+PUT {{baseUrl}}/api/users/{{userId}}
 Content-Type: application/json
+Accept: application/hal+json
 
 {
   "name": "Alexander",
-  "email": "alex@example.com",
+  "email": "{{userEmail}}",
   "age": 31
 }
 
-### Delete user
-DELETE http://localhost:8080/api/users/1
+### Duplicate email - 409 (before deleting the created user)
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+Accept: application/hal+json, application/json
 
-### Get deleted user
-GET http://localhost:8080/api/users/1
+{
+  "name": "Duplicate user",
+  "email": "{{userEmail}}",
+  "age": 25
+}
 
+### Delete created user - 204
+DELETE {{baseUrl}}/api/users/{{userId}}
+Accept: application/hal+json, application/json
+
+### Get deleted user - 404
+GET {{userUrl}}
+Accept: application/hal+json, application/json
 
 ### Invalid name - 400
-POST http://localhost:8080/api/users
+POST {{baseUrl}}/api/users
 Content-Type: application/json
+Accept: application/hal+json, application/json
 
 {
   "name": "",
@@ -43,8 +76,9 @@ Content-Type: application/json
 }
 
 ### Invalid email - 400
-POST http://localhost:8080/api/users
+POST {{baseUrl}}/api/users
 Content-Type: application/json
+Accept: application/hal+json, application/json
 
 {
   "name": "Alex",
@@ -53,8 +87,9 @@ Content-Type: application/json
 }
 
 ### Invalid age - 400
-POST http://localhost:8080/api/users
+POST {{baseUrl}}/api/users
 Content-Type: application/json
+Accept: application/hal+json, application/json
 
 {
   "name": "Alex",
@@ -63,27 +98,9 @@ Content-Type: application/json
 }
 
 ### Invalid ID - 400
-GET http://localhost:8080/api/users/-1
+GET {{baseUrl}}/api/users/-1
+Accept: application/hal+json, application/json
 
-### User not found - 404
-GET http://localhost:8080/api/users/999999
-
-### Create user for duplicate test - 201
-POST http://localhost:8080/api/users
-Content-Type: application/json
-
-{
-  "name": "John",
-  "email": "duplicate@example.com",
-  "age": 25
-}
-
-### Duplicate email - 409
-POST http://localhost:8080/api/users
-Content-Type: application/json
-
-{
-  "name": "Alex",
-  "email": "duplicate@example.com",
-  "age": 30
-}
+### User not found - 404 (after deleting the created user)
+GET {{baseUrl}}/api/users/{{userId}}
+Accept: application/hal+json, application/json

@@ -1,10 +1,19 @@
 package org.redfeather.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
+/**
+ * JPA-сущность пользователя, представляющая запись
+ * в таблице users базы данных.
+ */
 @Entity
 @Table(name = "users")
 public class User {
@@ -27,8 +36,19 @@ public class User {
     @Column(name = "created_at",  nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Конструктор без параметров, необходимый для работы JPA.
+     */
     public User() {}
 
+    /**
+     * Создаёт пользователя с указанными данными.
+     * Идентификатор и дата создания формируются при сохранении.
+     *
+     * @param name имя пользователя
+     * @param email адрес электронной почты
+     * @param age возраст пользователя
+     */
     public User(String name, String email, Integer age) {
         this.name = name;
         this.email = email;
