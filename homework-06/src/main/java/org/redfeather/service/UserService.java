@@ -14,118 +14,93 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Service
-@Transactional(readOnly = true)
-public class UserService {
+/**
+ * Сервис управления пользователями.
+ * Предоставляет операции создания, поиска,
+ * обновления и удаления пользователей.
+ */
+public interface UserService {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(UserService.class);
 
-    private final UserRepository userRepository;
+    /**
+     * Создаёт нового пользователя.
+     *
+     * @param user данные нового пользователя
+     * @return созданный пользователь
+     * @throws IllegalArgumentException если данные некорректны
+     * @throws EmailAlreadyExistsException если email уже используется
+     */
+    public User createUser(User user);
 
-    public UserService(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
+    /**
+     * Возвращает пользователя по идентификатору.
+     *
+     * @param id идентификатор пользователя
+     * @return найденный пользователь или null
+     * @throws IllegalArgumentException если идентификатор некорректен
+     */
+    public User getUserById(Long id);
 
-    @Transactional
-    public User createUser(User user) {
-        UserValidator.validateUser(user);
+    /**
+     * Выполняет поиск пользователей по имени.
+     *
+     * @param name имя пользователя
+     * @return список найденных пользователей
+     * @throws IllegalArgumentException если имя некорректно
+     */
+    public List<User> findByName(String name);
 
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new EmailAlreadyExistsException("Email already exists");
-        }
+    /**
+     * Выполняет поиск пользователей по возрасту.
+     *
+     * @param age возраст пользователя
+     * @return список найденных пользователей
+     * @throws IllegalArgumentException если возраст некорректен
+     */
+    public List<User> findByAge(Integer age);
 
-        User createdUser = userRepository.save(user);
-        log.info("User created. ID: {}", createdUser.getId());
+    /**
+     * Выполняет поиск пользователей по электронной почте.
+     *
+     * @param email адрес электронной почты
+     * @return список найденных пользователей
+     * @throws IllegalArgumentException если email некорректен
+     */
+    public List<User> findByEmail(String email) ;
 
-        return createdUser;
-    }
+    /**
+     * Выполняет поиск пользователей по дате создания.
+     *
+     * @param date дата создания пользователя
+     * @return список пользователей, созданных в указанную дату
+     * @throws IllegalArgumentException если дата равна null
+     */
+    public List<User> findByCreatedDate(LocalDate date);
 
-    public User getUserById(Long id) {
-        UserValidator.validateId(id);
+    /**
+     * Возвращает всех зарегистрированных пользователей.
+     *
+     * @return список пользователей
+     */
+    public List<User> getAllUsers();
 
-        return userRepository.findById(id).orElse(null);
-    }
+    /**
+     * Обновляет данные существующего пользователя.
+     *
+     * @param id идентификатор пользователя
+     * @param user новые данные пользователя
+     * @return обновлённый пользователь или null, если он не найден
+     * @throws IllegalArgumentException если параметры некорректны
+     * @throws EmailAlreadyExistsException если email занят другим пользователем
+     */
+    public User updateUser(Long id, User user);
 
-    public List<User> findByName(String name) {
-        UserValidator.validateName(name);
-
-        return userRepository.findByName(name);
-    }
-
-    public List<User> findByAge(Integer age) {
-        UserValidator.validateAge(age);
-
-        return userRepository.findByAge(age);
-    }
-
-    public List<User> findByEmail(String email) {
-        UserValidator.validateEmail(email);
-
-        return userRepository.findByEmail(email);
-    }
-
-    public List<User> findByCreatedDate(LocalDate date) {
-        if (date == null) {
-            throw new IllegalArgumentException("Date must not be null.");
-        }
-
-        LocalDateTime from = date.atStartOfDay();
-        LocalDateTime to = date.plusDays(1).atStartOfDay();
-
-        return userRepository
-                .findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
-                        from, to);
-    }
-
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
-    }
-
-    @Transactional
-    public User updateUser(Long id, User user) {
-        UserValidator.validateUser(user);
-        UserValidator.validateId(id);
-
-        User existingUser = userRepository
-                .findById(id)
-                .orElse(null);
-
-        if (existingUser == null) {
-            log.info("Update skipped: user not found. ID: {}", id);
-            return null;
-        }
-
-        if (userRepository.existsByEmailAndIdNot(user.getEmail(), id)) {
-            throw new EmailAlreadyExistsException("Email already exists");
-        }
-
-        existingUser.setName(user.getName());
-        existingUser.setEmail(user.getEmail());
-        existingUser.setAge(user.getAge());
-
-        User updatedUser = userRepository.save(existingUser);
-
-        log.info("User updated. ID: {}", id);
-
-        return updatedUser;
-    }
-
-    @Transactional
-    public boolean deleteUser(Long id) {
-        UserValidator.validateId(id);
-
-        User user = userRepository.findById(id).orElse(null);
-
-        if (user == null) {
-            log.info("Delete skipped: user not found. ID: {}", id);
-            return false;
-        }
-
-        userRepository.delete(user);
-
-        log.info("User deleted. ID: {}", id);
-
-        return true;
-    }
+    /**
+     * Удаляет пользователя по идентификатору.
+     *
+     * @param id идентификатор пользователя
+     * @return true, если пользователь удалён, иначе false
+     * @throws IllegalArgumentException если идентификатор некорректен
+     */
+    public boolean deleteUser(Long id);
 }

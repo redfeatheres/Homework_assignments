@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -21,9 +22,17 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.LocalDateTime;
 
-import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -78,13 +87,19 @@ class UserIntegrationTest {
     void shouldCreateUserAndSaveToDatabase() throws Exception {
         MvcResult result = mockMvc.perform(post(URL)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaTypes.HAL_JSON)
                         .content(VALID_JSON))
                 .andExpect(status().isCreated())
+                .andExpect(content()
+                        .contentTypeCompatibleWith(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.name").value("Alex"))
                 .andExpect(jsonPath("$.email").value("alex@example.com"))
                 .andExpect(jsonPath("$.age").value(30))
                 .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$._links.self.href").exists())
+                .andExpect(jsonPath("$._links.users.href")
+                        .value("http://localhost/api/users"))
                 .andReturn();
 
         Long id = objectMapper
@@ -97,6 +112,19 @@ class UserIntegrationTest {
         assertThat(savedUser.getEmail()).isEqualTo("alex@example.com");
         assertThat(savedUser.getAge()).isEqualTo(30);
         assertThat(savedUser.getCreatedAt()).isNotNull();
+
+        String expectedUrl = "http://localhost/api/users/" + id;
+
+        assertThat(result.getResponse().getHeader("Location"))
+                .isEqualTo(expectedUrl);
+
+        assertThat(objectMapper
+                .readTree(result.getResponse().getContentAsString())
+                .path("_links")
+                .path("self")
+                .path("href")
+                .asText())
+                .isEqualTo(expectedUrl);
     }
 
     @Test
@@ -107,15 +135,24 @@ class UserIntegrationTest {
         userRepository.save(new User(
                 "John", "john@example.com", 25));
 
-        mockMvc.perform(get(URL))
+        mockMvc.perform(get(URL)
+                        .accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[*].email").value(
-                        org.hamcrest.Matchers.containsInAnyOrder(
+                .andExpect(content()
+                        .contentTypeCompatibleWith(MediaTypes.HAL_JSON))
+                .andExpect(jsonPath("$._embedded.users.length()")
+                        .value(2))
+                .andExpect(jsonPath("$._embedded.users[*].email")
+                        .value(containsInAnyOrder(
                                 "alex@example.com",
                                 "john@example.com"
-                        )
-                ));
+                        )))
+                .andExpect(jsonPath("$._embedded.users[*]._links.self.href")
+                        .value(hasSize(2)))
+                .andExpect(jsonPath("$._links.self.href")
+                        .value("http://localhost/api/users"))
+                .andExpect(jsonPath("$._links.create.href")
+                        .value("http://localhost/api/users"));
     }
 
     @Test
@@ -123,12 +160,25 @@ class UserIntegrationTest {
         User user = userRepository.save(
                 new User("Alex", "alex@example.com", 30));
 
-        mockMvc.perform(get(URL + "/" + user.getId()))
+        String userUrl = "http://localhost/api/users/" + user.getId();
+
+        mockMvc.perform(get(URL + "/" + user.getId())
+                        .accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
+                .andExpect(content()
+                        .contentTypeCompatibleWith(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.id").value(user.getId()))
                 .andExpect(jsonPath("$.name").value("Alex"))
                 .andExpect(jsonPath("$.email").value("alex@example.com"))
-                .andExpect(jsonPath("$.age").value(30));
+                .andExpect(jsonPath("$.age").value(30))
+                .andExpect(jsonPath("$._links.self.href")
+                        .value(userUrl))
+                .andExpect(jsonPath("$._links.users.href")
+                        .value("http://localhost/api/users"))
+                .andExpect(jsonPath("$._links.update.href")
+                        .value(userUrl))
+                .andExpect(jsonPath("$._links.delete.href")
+                        .value(userUrl));
     }
 
     @Test
@@ -143,20 +193,27 @@ class UserIntegrationTest {
                 .getCreatedAt();
 
         String json = """
-            {
-                "name": "Alexander",
-                "email": "alexander@example.com",
-                "age": 31
-            }
-            """;
+                {
+                    "name": "Alexander",
+                    "email": "alexander@example.com",
+                    "age": 31
+                }
+                """;
 
         mockMvc.perform(put(URL + "/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaTypes.HAL_JSON)
                         .content(json))
                 .andExpect(status().isOk())
+                .andExpect(content()
+                        .contentTypeCompatibleWith(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.name").value("Alexander"))
-                .andExpect(jsonPath("$.age").value(31));
+                .andExpect(jsonPath("$.age").value(31))
+                .andExpect(jsonPath("$._links.self.href")
+                        .value("http://localhost/api/users/" + id))
+                .andExpect(jsonPath("$._links.users.href")
+                        .value("http://localhost/api/users"));
 
         User updatedUser = userRepository.findById(id)
                 .orElseThrow();
@@ -212,12 +269,12 @@ class UserIntegrationTest {
                 new User("John", "john@example.com", 25));
 
         String json = """
-            {
-                "name": "Alexander",
-                "email": "john@example.com",
-                "age": 31
-            }
-            """;
+                {
+                    "name": "Alexander",
+                    "email": "john@example.com",
+                    "age": 31
+                }
+                """;
 
         mockMvc.perform(put(URL + "/" + first.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -239,12 +296,12 @@ class UserIntegrationTest {
     @Test
     void shouldNotSaveInvalidUser() throws Exception {
         String json = """
-            {
-                "name": "Alex",
-                "email": "alex@example.com",
-                "age": -10
-            }
-            """;
+                {
+                    "name": "Alex",
+                    "email": "alex@example.com",
+                    "age": -10
+                }
+                """;
 
         mockMvc.perform(post(URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -333,5 +390,59 @@ class UserIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         assertThat(userRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldGenerateOpenApiDocumentation() throws Exception {
+        mockMvc.perform(get("/v3/api-docs")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").exists())
+                .andExpect(jsonPath("$.info.title")
+                        .value("User Service API"))
+                .andExpect(jsonPath("$.paths['/api/users'].get")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/users'].post")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/users/{id}'].get")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/users/{id}'].put")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/users/{id}'].delete")
+                        .exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users'].post.responses['201']")
+                        .exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users/{id}'].delete.responses['204']")
+                        .exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users'].get.responses['200']" +
+                                ".content['application/hal+json']")
+                        .exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users'].get.responses['200']" +
+                                ".content['application/hal+json'].schema"
+                ).exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users/{id}'].get.responses['200']" +
+                                ".content['application/hal+json'].schema"
+                ).exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users'].post.responses['201']" +
+                                ".content['application/hal+json'].schema"
+                ).exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/users/{id}'].put.responses['200']" +
+                                ".content['application/hal+json'].schema"
+                ).exists())
+                .andExpect(jsonPath(
+                        "$.components.schemas.EntityModelUserResponse" +
+                                ".properties._links"
+                ).exists())
+                .andExpect(jsonPath(
+                        "$.components.schemas.CollectionModelEntityModelUserResponse" +
+                                ".properties._embedded.properties.users"
+                ).exists());
     }
 }
