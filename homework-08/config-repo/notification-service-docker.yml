@@ -1,0 +1,7 @@
+spring:
+  kafka:
+    bootstrap-servers: kafka:19092
+
+  mail:
+    host: mailpit
+    port: 1025

@@ -1,17 +1,23 @@
-# Домашняя работа №7 — Spring Cloud
+# Домашняя работа №8 — Docker Compose
 
 ## Описание
 
-Микросервисное приложение на Java 21 и Spring Boot 3.5.15, расширяющее функциональность предыдущих домашних работ.
+Микросервисное приложение на Java 21 и Spring Boot 3.5.15, расширяющее домашнюю работу №7.
 
-Проект реализует четыре паттерна микросервисной архитектуры с использованием Spring Cloud:
+Цель работы — контейнеризация всей микросервисной системы, организация сетевого взаимодействия между сервисами и запуск приложения с помощью Docker Compose.
 
-- **API Gateway** — единая точка входа и маршрутизация запросов.
-- **Service Discovery** — регистрация и обнаружение сервисов через Netflix Eureka.
-- **Circuit Breaker** — обработка отказов с помощью Resilience4j.
-- **External Configuration** — централизованное управление настройками через Spring Cloud Config Server.
+В контейнерах разворачиваются:
 
-Дополнительно сохранены REST API, Swagger/OpenAPI, HATEOAS, PostgreSQL и асинхронный обмен событиями через Apache Kafka.
+- User Service — REST API для управления пользователями.
+- Notification Service — обработка Kafka-событий и отправка электронных писем.
+- API Gateway — единая точка входа, маршрутизация и Circuit Breaker.
+- Eureka Server — регистрация и обнаружение сервисов.
+- Config Server — централизованное управление конфигурацией.
+- PostgreSQL — хранение данных пользователей.
+- Apache Kafka — асинхронный обмен событиями.
+- Mailpit — отправка тестовых писем через SMTP и просмотр уведомлений.
+
+Сохранена функциональность предыдущих домашних работ: REST API, Swagger/OpenAPI, HATEOAS, Kafka и паттерны Spring Cloud.
 
 ## Технологии
 
@@ -24,200 +30,235 @@
 - Resilience4j
 - Spring Data JPA / Hibernate
 - PostgreSQL 17
-- Apache Kafka
+- Apache Kafka 3.8.0 (KRaft)
 - Spring HATEOAS / Springdoc OpenAPI
-- Docker Compose
+- Mailpit
+- Docker / Docker Compose
 - JUnit 5, Mockito, Testcontainers, JaCoCo
 - Maven
 
 ## Структура проекта
 
 ```text
-homework-07/
+homework-08/
 ├── api-gateway/           # Маршрутизация и Circuit Breaker
 ├── eureka-server/         # Service Discovery
 ├── config-server/         # Централизованная конфигурация
 ├── config-repo/           # Внешние YAML-конфигурации
 ├── user-service/          # REST API и управление пользователями
 ├── notification-service/  # Обработка Kafka-событий и отправка писем
-├── compose.yaml           # PostgreSQL, Kafka, Mailpit
+├── docker-compose.yml     # Конфигурация всей микросервисной системы
 ├── .env.example           # Пример переменных окружения
+├── .gitignore
 └── README.md
 ```
+
+Каждый из пяти Java-модулей содержит собственный `Dockerfile` для сборки Docker-образа приложения.
 
 ## Архитектура
 
 ```text
-                  Client
-                     |
-                     v
-              API Gateway :8082
-               | Circuit Breaker
-               | Eureka Discovery
-                     |
-                     v
-              User Service :8080
-                     |
-               PostgreSQL :5434
-                     |
-              Kafka :9093
-                     |
-                     v
-           Notification Service :8081
-                     |
-               SMTP :1026
-                     |
-               Mailpit :8026
+Client
+  |
+  v
+API Gateway :8082
+  |  Circuit Breaker / Eureka Discovery
+  v
+User Service :8080
+  |
+  +--> PostgreSQL :5432
+  |
+  +--> Kafka :19092
+          |
+          v
+       Notification Service :8081
+          |
+          v
+       Mailpit :1025 (SMTP)
 
 Eureka Server :8761 — регистрация сервисов
 Config Server :8888 — централизованная конфигурация
 ```
 
-### API Gateway
+На схеме указаны внутренние порты контейнеров.
 
-API Gateway принимает запросы по `/api/users` и `/api/users/**` и перенаправляет их в `USER-SERVICE`.
+### Docker-образы
 
-Маршрутизация осуществляется через `lb://USER-SERVICE` с использованием Eureka и Spring Cloud LoadBalancer.
+Для Java-приложений используется многоэтапная сборка (Multi-stage Build):
 
-Для корректного формирования HATEOAS-ссылок используется фильтр `PreserveHostHeader`.
+1. На первом этапе Maven и JDK 21 используются для загрузки зависимостей и сборки JAR-файла.
+2. На втором этапе собранный JAR-файл копируется в образ с JRE 21.
 
-### Service Discovery
+В итоговый образ не попадают исходный код, Maven и компилятор Java. Для запуска системы не требуется устанавливать Java и Maven на хостовую машину.
 
-Eureka Server позволяет микросервисам автоматически регистрироваться и обнаруживать друг друга.
+Тесты при сборке Docker-образов пропускаются с помощью `-DskipTests`, поскольку интеграционным тестам Testcontainers требуется доступ к Docker. Тестирование запускается отдельно.
 
-В реестре регистрируются:
+### Сетевое взаимодействие
 
-- `USER-SERVICE`
-- `NOTIFICATION-SERVICE`
-- `API-GATEWAY`
+Docker Compose автоматически создаёт общую bridge-сеть. Контейнеры взаимодействуют через внутренний DNS Docker, используя имена сервисов вместо IP-адресов и `localhost`.
 
-Веб-интерфейс: `http://localhost:8761`
+Примеры внутренних адресов:
 
-### Circuit Breaker
+- PostgreSQL: `jdbc:postgresql://postgres:5432/user_service`
+- Kafka: `kafka:19092`
+- SMTP: `mailpit:1025`
+- Eureka: `http://eureka-server:8761/eureka/`
+- Config Server: `http://config-server:8888`
 
-Для маршрута User Service реализован Circuit Breaker на базе Resilience4j.
+Kafka использует отдельные listeners для внутренних и внешних подключений. Eureka обеспечивает регистрацию и обнаружение Spring Cloud-сервисов, а Docker DNS — сетевое разрешение имён контейнеров.
 
-Используются состояния:
+### Порты сервисов
 
-- `CLOSED` — запросы проходят к микросервису.
-- `OPEN` — вызовы блокируются, используется fallback.
-- `HALF_OPEN` — выполняются пробные запросы.
+| Сервис | Порт контейнера | Порт хоста |
+|---|---:|---:|
+| API Gateway | 8082 | 8082 |
+| User Service | 8080 | 8080 |
+| Notification Service | 8081 | 8081 |
+| Eureka Server | 8761 | 8761 |
+| Config Server | 8888 | 8888 |
+| PostgreSQL | 5432 | 5434 |
+| Kafka (внешний listener) | 9092 | 9093 |
+| Mailpit (SMTP) | 1025 | 1026 |
+| Mailpit (Web UI) | 8025 | 8026 |
 
-При недоступности User Service Gateway возвращает HTTP `503` с JSON-сообщением:
+Порты публикуются на интерфейсе `127.0.0.1` хостовой машины.
 
-```json
-{
-  "service": "user-service",
-  "message": "User Service is temporarily unavailable"
-}
-```
+### Хранение данных
 
-Переходы между состояниями записываются в журнал API Gateway.
+Для сохранения данных используются именованные тома Docker:
+
+- `postgres-data` — данные PostgreSQL.
+- `kafka-data` — данные Kafka.
+
+Конфигурационные файлы Config Server подключаются через bind mount каталога `config-repo` в режиме read-only.
 
 ### External Configuration
 
 Spring Cloud Config Server работает с файловым backend (`native`).
 
-Конфигурации расположены в каталоге `config-repo`:
+Для запуска в Docker используется профиль `docker`. Конфигурационные файлы:
 
-- `user-service.yml`
-- `notification-service.yml`
-- `api-gateway.yml`
+- `api-gateway.yml` — маршрутизация и Circuit Breaker.
+- `user-service.yml` — базовые настройки User Service.
+- `notification-service.yml` — базовые настройки Notification Service.
+- `application-docker.yml` — общие настройки Eureka в контейнерной среде.
+- `user-service-docker.yml` — внутренние адреса PostgreSQL и Kafka.
+- `notification-service-docker.yml` — внутренние адреса Kafka и SMTP.
 
-Настройки загружаются при запуске приложений с помощью `spring.config.import`.
+Адрес Config Server передаётся клиентам через переменную окружения `CONFIG_SERVER_IMPORT`.
 
-Пароль PostgreSQL передаётся через переменную окружения и не хранится в Git.
+Пароль PostgreSQL передаётся через переменную окружения `DB_PASSWORD`. Файл `.env` исключён из Git.
+
+### Порядок запуска
+
+Для управления зависимостями используются `depends_on` и проверки работоспособности (healthcheck).
+
+PostgreSQL, Kafka, Mailpit, Config Server и Eureka Server проверяются на готовность. Зависимые сервисы запускаются после выполнения соответствующих условий готовности.
 
 ## Запуск проекта
 
 ### Требования
 
-- JDK 21
-- Maven
-- Docker Engine / Docker Desktop
-- PowerShell
+- Docker Engine с Docker Compose / Docker Desktop.
+- PowerShell для выполнения приведённых команд.
 
-Все команды выполняются из корневой директории репозитория `Intensive`.
+Все команды далее выполняются из директории `homework-08`.
 
 ### 1. Подготовка окружения
 
-Создать файл `homework-07/.env` по образцу `.env.example` и указать пароль PostgreSQL:
+Из корневой директории репозитория:
+
+```powershell
+cd .\homework-08
+Copy-Item .env.example .env
+```
+
+Указать пароль PostgreSQL в файле `.env`:
 
 ```dotenv
 DB_PASSWORD=your_password
 ```
 
-Запустить инфраструктуру:
+### 2. Сборка и запуск системы
+
+Проверить конфигурацию Docker Compose:
 
 ```powershell
-docker compose --env-file homework-07/.env -f homework-07/compose.yaml up -d
+docker compose config --quiet
 ```
 
-### 2. Запуск Config Server
-
-В отдельном терминале PowerShell:
+Собрать образы и запустить все сервисы:
 
 ```powershell
-$env:CONFIG_REPO_PATH = (
-    Resolve-Path .\homework-07\config-repo
-).Path.Replace('\', '/')
-
-mvn -f homework-07/config-server/pom.xml spring-boot:run
+docker compose up --build -d
 ```
 
-Config Server: `http://localhost:8888`
-
-Пример запроса конфигурации:
-
-```text
-http://localhost:8888/user-service/default
-```
-
-### 3. Запуск Eureka Server
+Проверить состояние контейнеров:
 
 ```powershell
-mvn -f homework-07/eureka-server/pom.xml spring-boot:run
+docker compose ps -a
 ```
 
-Eureka Dashboard: `http://localhost:8761`
-
-### 4. Запуск User Service
-
-Перед запуском передать пароль БД в переменную окружения `DB_PASSWORD`.
+Просмотр логов:
 
 ```powershell
-mvn -f homework-07/user-service/pom.xml spring-boot:run
+docker compose logs -f
 ```
 
-User Service: `http://localhost:8080`
-
-Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-
-### 5. Запуск Notification Service
+Просмотр логов отдельного сервиса:
 
 ```powershell
-mvn -f homework-07/notification-service/pom.xml spring-boot:run
+docker compose logs -f user-service
 ```
 
-Notification Service: `http://localhost:8081`
+### 3. Доступ к приложению
 
-### 6. Запуск API Gateway
+- REST API через Gateway: <http://localhost:8082/api/users>
+- Swagger UI: <http://localhost:8080/swagger-ui/index.html>
+- Eureka Dashboard: <http://localhost:8761>
+- Config Server: <http://localhost:8888/user-service/docker>
+- Mailpit: <http://localhost:8026>
+
+### 4. Остановка системы
+
+Остановить и удалить контейнеры и сеть проекта с сохранением именованных томов:
 
 ```powershell
-mvn -f homework-07/api-gateway/pom.xml spring-boot:run
+docker compose down
 ```
 
-Единая точка входа:
+Для полного сброса системы вместе с именованными томами:
 
-```text
-http://localhost:8082/api/users
+```powershell
+docker compose down -v
 ```
+
+**Внимание:** команда с флагом `-v` удаляет данные PostgreSQL и Kafka, хранящиеся в томах проекта.
 
 ## Проверка работы
 
+### Service Discovery и External Configuration
+
+В Eureka Dashboard должны быть зарегистрированы три приложения со статусом `UP`:
+
+- `API-GATEWAY`
+- `USER-SERVICE`
+- `NOTIFICATION-SERVICE`
+
+Для проверки внешней конфигурации:
+
+```powershell
+Invoke-RestMethod http://localhost:8888/user-service/docker
+
+docker compose logs api-gateway user-service notification-service |
+    Select-String "Fetching config from server"
+```
+
+Клиенты должны использовать внутренний адрес `http://config-server:8888`.
+
 ### REST API через Gateway
 
-Получение пользователей:
+Получение списка пользователей:
 
 ```powershell
 curl.exe -i http://localhost:8082/api/users
@@ -228,66 +269,140 @@ curl.exe -i http://localhost:8082/api/users
 ```powershell
 $body = @{
     name  = "Test User"
-    email = "test@example.com"
-    age   = 25
+    email = "test-$(Get-Date -Format yyyyMMddHHmmss)@example.com"
+    age   = 30
 } | ConvertTo-Json
 
-Invoke-RestMethod `
-    -Uri "http://localhost:8082/api/users" `
+$user = Invoke-RestMethod `
     -Method Post `
+    -Uri "http://localhost:8082/api/users" `
     -ContentType "application/json" `
     -Body $body
+
+$user
 ```
 
+Получение созданного пользователя:
+
+```powershell
+Invoke-RestMethod "http://localhost:8082/api/users/$($user.id)"
+```
+
+В ответе возвращаются данные пользователя и HATEOAS-ссылки, сформированные с адресом API Gateway.
+
+Удаление пользователя:
+
+```powershell
+Invoke-RestMethod -Method Delete `
+    -Uri "http://localhost:8082/api/users/$($user.id)"
+
+curl.exe -i "http://localhost:8082/api/users/$($user.id)"
+```
+
+После удаления повторный запрос должен возвращать HTTP `404 Not Found`.
+
 ### Kafka и уведомления
+
+Проверить топик `user-events`:
+
+```powershell
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --describe --topic user-events
+```
+
+Топик содержит 3 партиции с коэффициентом репликации 1.
 
 При создании или удалении пользователя User Service публикует событие `CREATED` или `DELETED` в Kafka после успешной фиксации транзакции.
 
 Notification Service обрабатывает событие и отправляет электронное письмо через SMTP.
 
-Отправленные письма можно просмотреть в Mailpit:
+В Mailpit (<http://localhost:8026>) должны появиться два уведомления для указанного при создании пользователя email:
 
-`http://localhost:8026`
+- `Account CREATED`
+- `Account DELETED`
 
-### Проверка Circuit Breaker
+### Circuit Breaker
+
+Для маршрута User Service используется Circuit Breaker на базе Resilience4j.
 
 1. Убедиться, что запрос через Gateway возвращает `200 OK`.
-2. Остановить User Service.
-3. Повторить запрос через Gateway.
-4. Проверить fallback-ответ со статусом `503`.
-5. Запустить User Service повторно.
-6. Убедиться, что Gateway снова возвращает `200 OK`.
+2. Остановить User Service:
 
-Переходы состояний `CLOSED`, `OPEN` и `HALF_OPEN` можно наблюдать в логах Gateway.
+   ```powershell
+   docker compose stop user-service
+   ```
+
+3. Выполнить несколько запросов через Gateway:
+
+   ```powershell
+   1..5 | ForEach-Object {
+       curl.exe -i http://localhost:8082/api/users
+   }
+   ```
+
+   При недоступности сервиса используется fallback со статусом HTTP `503`.
+
+   ```json
+   {
+     "service": "user-service",
+     "message": "User Service is temporarily unavailable"
+   }
+   ```
+
+4. Запустить User Service повторно:
+
+   ```powershell
+   docker compose start user-service
+   ```
+
+5. Дождаться готовности сервиса и обновления реестра Eureka. После истечения времени ожидания Circuit Breaker выполнить не менее двух успешных запросов через Gateway.
+6. Проверить восстановление ответа `200 OK` и переходы состояний в логах:
+
+   ```powershell
+   docker compose logs api-gateway |
+       Select-String "Circuit Breaker state"
+   ```
+
+### Сохранение данных
+
+Создать тестового пользователя, выполнить `docker compose down`, затем повторно запустить систему командой `docker compose up -d`.
+
+После готовности сервисов запрос созданного пользователя должен вернуть его данные из PostgreSQL. Это подтверждает работу именованного тома.
 
 ## Тестирование
 
-Для проверки основных микросервисов используются JUnit 5, Mockito и Testcontainers.
+В основных микросервисах сохранены модульные и интеграционные тесты предыдущих домашних работ.
+
+Для отдельного запуска тестов необходимы JDK 21, Maven и работающий Docker.
 
 **User Service:**
 
 ```powershell
-mvn -f homework-07/user-service/pom.xml clean verify
+mvn -f user-service/pom.xml clean verify
 ```
 
 **Notification Service:**
 
 ```powershell
-mvn -f homework-07/notification-service/pom.xml clean verify
+mvn -f notification-service/pom.xml clean verify
 ```
 
-Результаты проверки:
-
-| Модуль | Тесты | Результат |
-|---|---:|---|
-| User Service | 75 | Успешно |
-| Notification Service | 13 | Успешно |
-| **Всего** | **88** | **0 ошибок** |
-
-Модули Eureka Server, API Gateway и Config Server успешно собираются Maven и проверены запуском в локальном окружении.
+Интеграционные тесты используют Testcontainers. Сборка Docker-образов не заменяет отдельный запуск тестов.
 
 ## Результат
 
-Реализованы и практически проверены четыре паттерна Spring Cloud: API Gateway, Service Discovery, Circuit Breaker и External Configuration.
+Создан Docker Compose-файл для развёртывания всей микросервисной системы из восьми контейнеров.
 
-Проверена полная цепочка взаимодействия: HTTP-запрос через Gateway, создание пользователя в PostgreSQL, публикация Kafka-события, его обработка Notification Service и доставка уведомления в Mailpit.
+Практически проверены:
+
+- сборка образов и запуск контейнеров;
+- состояние инфраструктуры и работа healthcheck;
+- загрузка конфигурации через Config Server;
+- регистрация приложений в Eureka;
+- маршрутизация REST-запросов через API Gateway;
+- создание, получение и удаление пользователя в PostgreSQL;
+- сохранение данных при пересоздании контейнеров;
+- создание топика Kafka, публикация и обработка событий;
+- доставка уведомлений о создании и удалении пользователя в Mailpit;
+- fallback Circuit Breaker при недоступности User Service.
+
+Подтверждено взаимодействие сервисов в единой контейнерной среде Docker Compose.

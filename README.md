@@ -1,4 +1,3 @@
-
 # Домашние работы
 
 Этот репозиторий содержит домашние работы, выполненные в рамках курса-интенсива **«Разработчик Java»**.
@@ -9,6 +8,10 @@
 - [Домашняя работа №2 — консольное приложение User Service](./homework-02/)
 - [Домашняя работа №3 — тестирование User Service](./homework-03/)
 - [Домашняя работа №4 — REST API на Spring Boot](./homework-04/)
+- [Домашняя работа №5 — микросервисы и Apache Kafka](./homework-05/)
+- [Домашняя работа №6 — Swagger/OpenAPI и HATEOAS](./homework-06/)
+- [Домашняя работа №7 — Spring Cloud](./homework-07/)
+- [Домашняя работа №8 — Docker Compose](./homework-08/)
 
 ### Домашняя работа №1 — собственная реализация HashMap
 
@@ -119,3 +122,73 @@
 Для запуска интеграционных тестов необходим работающий Docker. Тестовый контейнер PostgreSQL создаётся автоматически и не зависит от основной базы данных приложения.
 
 Инструкция по настройке, запуску приложения, использованию REST API и тестированию находится в [README четвёртого задания](./homework-04/README.md).
+
+### Домашняя работа №5 — микросервисы и Apache Kafka
+
+Продолжение домашней работы №4: реализовано асинхронное взаимодействие между **User Service и Notification Service** с использованием Apache Kafka.
+
+Реализованные возможности:
+
+- Сохранение REST API и функциональности управления пользователями в User Service.
+- Публикация событий создания и удаления пользователя в Kafka.
+- Получение и обработка событий в Notification Service.
+- Отправка электронных уведомлений через SMTP.
+- Развёртывание инфраструктуры с помощью Docker Compose.
+- Модульное и интеграционное тестирование микросервисов, Kafka и отправки уведомлений.
+
+**Технологии:** Java 21, Maven, Spring Boot, Spring Data JPA, PostgreSQL, Apache Kafka, Spring Kafka, Spring Mail, Docker Compose, JUnit 5, Mockito, Testcontainers, GreenMail.
+
+Инструкция по настройке, запуску и тестированию находится в [README пятого задания](./homework-05/README.md).
+
+### Домашняя работа №6 — Swagger/OpenAPI и HATEOAS
+
+Продолжение домашней работы №4: REST API дополнен **документацией OpenAPI и гипермедийными ссылками HATEOAS**.
+
+Реализованные возможности:
+
+- Документирование REST API с помощью Springdoc OpenAPI.
+- Интерактивная документация и вызов API через Swagger UI.
+- Добавление гипермедийных ссылок к ресурсам и коллекциям пользователей.
+- Формирование HATEOAS-ссылок для навигации и доступных операций.
+- Сохранение валидации, обработки исключений и интеграционных тестов REST API.
+
+**Технологии:** Java 21, Maven, Spring Boot, Spring Data JPA, PostgreSQL, Springdoc OpenAPI, Swagger UI, Spring HATEOAS, JUnit 5, Mockito, Testcontainers.
+
+Инструкция по запуску, использованию REST API и тестированию находится в [README шестого задания](./homework-06/README.md).
+
+### Домашняя работа №7 — Spring Cloud
+
+Развитие микросервисной системы User Service и Notification Service с применением **четырёх паттернов микросервисной архитектуры**.
+
+Реализованные возможности:
+
+- **API Gateway** — единая точка входа и маршрутизация запросов через Spring Cloud Gateway.
+- **Service Discovery** — регистрация и обнаружение сервисов через Netflix Eureka.
+- **Circuit Breaker** — обработка отказов и fallback с использованием Resilience4j.
+- **External Configuration** — централизованное управление конфигурацией через Spring Cloud Config Server.
+- Сохранение REST API, Swagger/OpenAPI, HATEOAS и асинхронного взаимодействия через Kafka.
+- Проверка взаимодействия сервисов, обработки отказов и доставки уведомлений.
+
+**Технологии:** Java 21, Maven, Spring Boot, Spring Cloud Gateway, Netflix Eureka, Spring Cloud Config Server, Resilience4j, PostgreSQL, Apache Kafka, Docker Compose.
+
+Инструкция по настройке, запуску и проверке микросервисной системы находится в [README седьмого задания](./homework-07/README.md).
+
+### Домашняя работа №8 — Docker Compose
+
+Продолжение домашней работы №7: реализована **контейнеризация всей микросервисной системы** и её развёртывание с помощью Docker Compose.
+
+Реализованные возможности:
+
+- Создание Dockerfile для всех пяти Java-приложений с использованием Multi-stage Build.
+- Развёртывание восьми контейнеров: User Service, Notification Service, API Gateway, Eureka Server, Config Server, PostgreSQL, Kafka и Mailpit.
+- Организация сетевого взаимодействия через общую Docker-сеть и внутренний DNS.
+- Использование именованных томов для хранения данных PostgreSQL и Kafka.
+- Подключение внешних конфигураций через bind mount в режиме read-only.
+- Настройка отдельных конфигураций для Docker-профиля.
+- Управление порядком запуска сервисов с помощью depends_on и healthcheck.
+- Передача пароля базы данных через переменные окружения.
+- Проверка REST API через Gateway, регистрации сервисов, получения внешней конфигурации, сохранения данных и доставки уведомлений через Kafka и SMTP.
+
+**Технологии:** Java 21, Maven, Spring Boot, Spring Cloud, PostgreSQL, Apache Kafka, Mailpit, Docker, Docker Compose.
+
+Инструкция по сборке, запуску, остановке и проверке всей системы находится в [README восьмого задания](./homework-08/README.md).
