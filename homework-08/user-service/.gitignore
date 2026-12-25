@@ -1,0 +1,19 @@
+# Maven
+target/
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Logs
+logs/
+*.log
+
+# Environment variables
+.env
+.env.local
+
+# Local application configuration
+application-local.properties

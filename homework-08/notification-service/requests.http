@@ -1,0 +1,87 @@
+### Send CREATED notification - 204
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "alex@example.com",
+  "operation": "CREATED"
+}
+
+### Send DELETED notification - 204
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "alex@example.com",
+  "operation": "DELETED"
+}
+
+### Invalid email - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "incorrect-email",
+  "operation": "CREATED"
+}
+
+### Empty email - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "",
+  "operation": "CREATED"
+}
+
+### Blank email - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "   ",
+  "operation" : "CREATED"
+}
+
+### Missing email - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "operation": "CREATED"
+}
+
+### Null email - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": null,
+  "operation": "CREATED"
+}
+
+### Missing operation - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "alex@example.com"
+}
+
+### Unsupported operation - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "alex@example.com",
+  "operation": "UPDATED"
+}
+
+### Null operation - 400
+POST http://localhost:8081/api/notifications
+Content-Type: application/json
+
+{
+  "email": "alex@example.com",
+  "operation": null
+}

@@ -1,0 +1,14 @@
+app:
+  config:
+    source: config-server
+    service: user-service
+
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/user_service
+
+  kafka:
+    bootstrap-servers: localhost:9093

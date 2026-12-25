@@ -1,0 +1,15 @@
+app:
+  config:
+    source: config-server
+    service: notification-service
+
+server:
+      port: 8081
+
+spring:
+  kafka:
+    bootstrap-servers: localhost:9093
+
+  mail:
+    host: localhost
+    port: 1026
